@@ -526,6 +526,21 @@ def resolve_home_copy(path: str, operator_home: Path) -> tuple[Path, Path, str]:
     return source, rel, digest.hexdigest()
 
 
+def link_chain(path: str) -> list[Path]:
+    """List the paths read to reach a path by its name: each symlink on the way, then the file.
+
+    The sandbox refuses to follow a link the profile does not open, so opening a path's two
+    ends alone leaves a chain of more than one link unusable (measured on Darwin 25.6.0).
+    Claude Code 2.1.347 installs ``claude`` behind two. The links are followed from the last
+    part of the path; the caller has checked that the path exists, so the chain ends.
+    """
+    chain = [Path(os.path.abspath(path))]
+    while chain[-1].is_symlink():
+        chain.append(Path(os.path.abspath(chain[-1].parent / os.readlink(chain[-1]))))
+    resolved = chain[-1].resolve()
+    return chain if resolved == chain[-1] else [*chain, resolved]
+
+
 def sandbox_string(path: Path) -> str:
     """Quote a path as a sandbox profile string literal."""
     return '"' + str(path).replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -1021,8 +1036,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.hide_managed_settings:
             hidden.append(MANAGED_SETTINGS_DIR)
         own = [work_dir, session_home, session_tmp, keychains]
-        # The claude executable, by the path it is run by and the file that resolves to.
-        readable = [Path(os.path.abspath(claude)), Path(claude).resolve(), *allow_read]
+        # The claude executable, by the path it is run by and every link from there to the file.
+        readable = [*link_chain(claude), *allow_read]
         context_file = None
         if context_text is not None:
             context_file = session_root / "context.md"

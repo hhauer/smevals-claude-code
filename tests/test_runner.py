@@ -535,6 +535,30 @@ def test_hostile_worked_tree(scratch: Scratch) -> None:
     scratch.env["STUB_HOSTILE"] = str(victim)
     proc = scratch.run(
         ["--stage", str(scratch.corpus), "--context", str(scratch.root / "single-file.md")]
+def test_claude_installed_behind_a_chain_of_links_under_the_home_launches(
+    scratch: Scratch,
+) -> None:
+    # The shape Claude Code's native installer leaves: the command on PATH links to a version
+    # entry, which links, relatively, to the executable. All three sit under the hidden home.
+    versions = scratch.home / ".local" / "share" / "claude" / "versions"
+    executable = versions / "bundles" / "9.9.9" / "claude"
+    executable.parent.mkdir(parents=True)
+    (scratch.root / "bin" / "claude").rename(executable)
+    (versions / "9.9.9").symlink_to("bundles/9.9.9/claude")
+    local_bin = scratch.home / ".local" / "bin"
+    local_bin.mkdir()
+    (local_bin / "claude").symlink_to(versions / "9.9.9")
+    neighbour = versions / "9.9.8"
+    neighbour.write_text("another version\n")
+    scratch.env["PATH"] = f"{local_bin}:{scratch.env['PATH']}"
+    scratch.env["STUB_PROBE"] = str(neighbour)
+    proc = scratch.run(["--stage", str(scratch.corpus)])
+    assert proc.stderr == ""
+    assert proc.returncode == 0
+    assert scratch.claude_invoked()
+    assert scratch.probe() == "denied", "the links are opened, not what sits beside them"
+
+
     )
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout == "STUB-RESULT\ntwo lines\n", "a planted json.py is not imported"
