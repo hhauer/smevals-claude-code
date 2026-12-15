@@ -427,6 +427,42 @@ def test_allow_read_does_not_open_its_siblings(scratch: Scratch) -> None:
     assert scratch.probe() == "denied"
 
 
+def linked_tool_file(scratch: Scratch) -> tuple[Path, Path]:
+    """A tool named through two links, as a version manager's shim is: (grant, path to read)."""
+    shims = scratch.home / "shims"
+    shims.mkdir()
+    (shims / "tool-1").symlink_to("../store/tools/bin/tool")
+    (shims / "tool").symlink_to(shims / "tool-1")
+    return shims / "tool", shims / "tool"
+
+
+def linked_tool_dir(scratch: Scratch) -> tuple[Path, Path]:
+    """A tool tree named through a link to its directory: (grant, path to read)."""
+    (scratch.home / "current").symlink_to("store/tools")
+    return scratch.home / "current", scratch.home / "current" / "bin" / "tool"
+
+
+@pytest.mark.parametrize(
+    "make_link",
+    [
+        pytest.param(linked_tool_file, id="a file behind two links"),
+        pytest.param(linked_tool_dir, id="a directory behind a link"),
+    ],
+)
+def test_allow_read_opens_a_linked_path_by_the_name_it_was_given(
+    scratch: Scratch, make_link
+) -> None:
+    tools = scratch.home / "store" / "tools"
+    (tools / "bin").mkdir(parents=True)
+    (tools / "bin" / "tool").write_text("tool body\n")
+    grant, probe = make_link(scratch)
+    scratch.env["STUB_PROBE"] = str(probe)
+    proc = scratch.run(["--stage", str(scratch.corpus), "--allow-read", str(grant)])
+    assert proc.returncode == 0, proc.stderr
+    assert scratch.probe() == "readable"
+    assert f"allow-read: {grant.resolve()}\n" in scratch.condition()
+
+
 def test_allow_read_does_not_allow_writing(scratch: Scratch) -> None:
     tools = scratch.home / "tools"
     tools.mkdir()

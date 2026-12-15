@@ -1037,7 +1037,10 @@ def main(argv: list[str] | None = None) -> int:
             hidden.append(MANAGED_SETTINGS_DIR)
         own = [work_dir, session_home, session_tmp, keychains]
         # The claude executable, by the path it is run by and every link from there to the file.
-        readable = [*link_chain(claude), *allow_read]
+        readable = link_chain(claude)
+        # A grant opens the path as it was named too: a tool is run by that name.
+        for allowed in args.allow_read:
+            readable += link_chain(allowed)
         context_file = None
         if context_text is not None:
             context_file = session_root / "context.md"
