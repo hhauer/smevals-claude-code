@@ -535,6 +535,30 @@ def test_missing_claude_fails_naming_it(scratch: Scratch) -> None:
     assert not (scratch.run_dir / "worked").exists()
 
 
+def test_claude_installed_behind_a_chain_of_links_under_the_home_launches(
+    scratch: Scratch,
+) -> None:
+    # The shape Claude Code's native installer leaves: the command on PATH links to a version
+    # entry, which links, relatively, to the executable. All three sit under the hidden home.
+    versions = scratch.home / ".local" / "share" / "claude" / "versions"
+    executable = versions / "bundles" / "9.9.9" / "claude"
+    executable.parent.mkdir(parents=True)
+    (scratch.root / "bin" / "claude").rename(executable)
+    (versions / "9.9.9").symlink_to("bundles/9.9.9/claude")
+    local_bin = scratch.home / ".local" / "bin"
+    local_bin.mkdir()
+    (local_bin / "claude").symlink_to(versions / "9.9.9")
+    neighbour = versions / "9.9.8"
+    neighbour.write_text("another version\n")
+    scratch.env["PATH"] = f"{local_bin}:{scratch.env['PATH']}"
+    scratch.env["STUB_PROBE"] = str(neighbour)
+    proc = scratch.run(["--stage", str(scratch.corpus)])
+    assert proc.stderr == ""
+    assert proc.returncode == 0
+    assert scratch.claude_invoked()
+    assert scratch.probe() == "denied", "the links are opened, not what sits beside them"
+
+
 def test_single_file_staging(scratch: Scratch) -> None:
     proc = scratch.run(["--stage", str(scratch.root / "single-file.md")])
     assert proc.returncode == 0
@@ -571,30 +595,6 @@ def test_hostile_worked_tree(scratch: Scratch) -> None:
     scratch.env["STUB_HOSTILE"] = str(victim)
     proc = scratch.run(
         ["--stage", str(scratch.corpus), "--context", str(scratch.root / "single-file.md")]
-def test_claude_installed_behind_a_chain_of_links_under_the_home_launches(
-    scratch: Scratch,
-) -> None:
-    # The shape Claude Code's native installer leaves: the command on PATH links to a version
-    # entry, which links, relatively, to the executable. All three sit under the hidden home.
-    versions = scratch.home / ".local" / "share" / "claude" / "versions"
-    executable = versions / "bundles" / "9.9.9" / "claude"
-    executable.parent.mkdir(parents=True)
-    (scratch.root / "bin" / "claude").rename(executable)
-    (versions / "9.9.9").symlink_to("bundles/9.9.9/claude")
-    local_bin = scratch.home / ".local" / "bin"
-    local_bin.mkdir()
-    (local_bin / "claude").symlink_to(versions / "9.9.9")
-    neighbour = versions / "9.9.8"
-    neighbour.write_text("another version\n")
-    scratch.env["PATH"] = f"{local_bin}:{scratch.env['PATH']}"
-    scratch.env["STUB_PROBE"] = str(neighbour)
-    proc = scratch.run(["--stage", str(scratch.corpus)])
-    assert proc.stderr == ""
-    assert proc.returncode == 0
-    assert scratch.claude_invoked()
-    assert scratch.probe() == "denied", "the links are opened, not what sits beside them"
-
-
     )
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout == "STUB-RESULT\ntwo lines\n", "a planted json.py is not imported"
@@ -826,6 +826,22 @@ def test_mcp_session_swaps_safe_mode_for_strict_setting_sources(scratch: Scratch
     assert argv[argv.index("--mcp-config") + 1] == str(mcp_file)
     assert scratch.probe() == "readable", "the session can read the MCP config it was handed"
     assert argv[argv.index("--model") + 1] == "stub-model"
+
+
+def test_mcp_config_that_is_a_link_is_readable_by_the_path_claude_is_handed(
+    scratch: Scratch,
+) -> None:
+    # A config kept in a dotfiles checkout and linked into place.
+    (scratch.home / "dotfiles").mkdir()
+    (scratch.home / "dotfiles" / "mcp.json").write_text('{"mcpServers":{}}\n')
+    mcp_file = scratch.home / "mcp.json"
+    mcp_file.symlink_to("dotfiles/mcp.json")
+    scratch.env["STUB_PROBE"] = str(mcp_file)
+    proc = scratch.run(["--stage", str(scratch.corpus), "--mcp-config", str(mcp_file)])
+    assert proc.returncode == 0, proc.stderr
+    argv = scratch.argv()
+    assert argv[argv.index("--mcp-config") + 1] == str(mcp_file)
+    assert scratch.probe() == "readable"
 
 
 def test_missing_mcp_config_fails_before_claude(scratch: Scratch) -> None:

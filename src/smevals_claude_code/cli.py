@@ -1047,7 +1047,7 @@ def main(argv: list[str] | None = None) -> int:
             context_file.write_text(context_text, encoding="utf-8")
             readable.append(context_file)
         if mcp_config is not None:
-            readable.append(Path(mcp_config).resolve())
+            readable += link_chain(mcp_config)
         session_plugin = None
         if args.plugin_root is not None:
             # A copy, because the tree itself is usually under the home dir: opening it there
