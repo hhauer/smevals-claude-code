@@ -1033,7 +1033,7 @@ def rules_in_harness_order(directory: Path) -> list[Path]:
 
 
 def test_rules_directory_adds_its_always_on_rules_in_listing_order(scratch: Scratch) -> None:
-    # Measured on Claude Code 2.1.321: the harness loads a rules directory in the order the
+    # Measured on Claude Code 2.1.347: the harness loads a rules directory in the order the
     # directory lists its entries, expanding a subdirectory where it is listed, and leaves out
     # path-scoped rules and files that are not .md.
     rules = make_rules(scratch.root)
@@ -1083,7 +1083,7 @@ def test_rules_and_context_keep_their_command_line_order(scratch: Scratch) -> No
 
 
 def test_a_linked_rule_is_named_by_the_file_it_links_to(scratch: Scratch) -> None:
-    # Measured on Claude Code 2.1.321: a rule that is a symlink is shown under its target's path.
+    # Measured on Claude Code 2.1.347: a rule that is a symlink is shown under its target's path.
     rules = scratch.root / "rules"
     rules.mkdir()
     target = scratch.root / "shared" / "linked.md"
@@ -1162,7 +1162,7 @@ def result_line(text: str) -> str:
 
 
 def test_idle_limit_ends_a_session_that_stays_quiet_after_its_result(scratch: Scratch) -> None:
-    # Measured on Claude Code 2.1.321: a session that left a command in the background prints
+    # Measured on Claude Code 2.1.347: a session that left a command in the background prints
     # its result, stays alive until the command ends, then takes another turn whose short
     # message replaces the real answer.
     scratch.env["STUB_STREAM"] = (
@@ -1234,7 +1234,7 @@ def test_plugin_root_gives_the_subject_the_plugin_tree_read_only(scratch: Scratc
     assert "CLAUDE_PLUGIN_ROOT" not in prompt
     seen_root = Path(prompt).parent.parent
     assert seen_root.resolve() != plugin.resolve(), "the subject is not sent into the home"
-    # Measured on Claude Code 2.1.321: a session's Read tool is refused outside its work dir
+    # Measured on Claude Code 2.1.347: a session's Read tool is refused outside its work dir
     # unless the directory is named to claude, whatever the sandbox allows.
     argv = scratch.argv()
     assert argv[argv.index("--add-dir") + 1] == str(seen_root)
@@ -1299,7 +1299,7 @@ has_managed_settings = pytest.mark.skipif(
 
 
 def test_hide_managed_settings_hides_them_and_is_recorded(scratch: Scratch) -> None:
-    # Measured on Claude Code 2.1.321: a --safe-mode session still applies the machine's managed
+    # Measured on Claude Code 2.1.347: a --safe-mode session still applies the machine's managed
     # settings, hooks and permission rules both, and one that cannot read them runs without.
     # On a machine with no managed settings the probe reads as denied either way, so this proves
     # the rule only where the directory is there to hide.
@@ -1396,7 +1396,7 @@ def test_home_copy_puts_the_files_behind_the_operators_links_in_the_session_home
         "./.hooks/python/pre-commit",
     ]
     assert scratch.recorded("homelinks").splitlines() == ["./Library/Keychains"]
-    # Measured on Claude Code 2.1.322: a session's Read tool is refused in its own home unless
+    # Measured on Claude Code 2.1.347: a session's Read tool is refused in its own home unless
     # the directory is named to claude, so a copied directory is.
     session_home = scratch.recorded("dirs").splitlines()[0]
     assert scratch.argv() == [
