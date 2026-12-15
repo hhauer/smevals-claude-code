@@ -70,7 +70,7 @@ what smevals reads is the same in both modes. Suites that pass no ``--stream`` a
 
 A session that leaves a command running in the background prints its result and then stays
 alive until the command ends, when it takes another turn whose message becomes the last result
-(measured on Claude Code 2.1.321). The real answer is still in the stream, one result event per
+(measured on Claude Code 2.1.347). The real answer is still in the stream, one result event per
 turn. ``--idle-timeout <secs>`` ends such a session instead: once the stream's latest line is a
 result event and nothing follows for that long, the session is stopped, the run exits 0 with that
 result on stdout, and the ``runner_exit`` line carries ``"ended": "idle"`` so a suite can tell.
@@ -111,7 +111,7 @@ directory the session starts in and not the caller's, which is the hidden run di
 
 ``--safe-mode`` does not drop a machine's managed settings. A session still runs their hooks,
 is allowed what their permission rules allow whatever the suite's own ``--allowedTools`` says,
-and gets their ``env`` (measured on Claude Code 2.1.321). They sit outside the home dir, so the
+and gets their ``env`` (measured on Claude Code 2.1.347). They sit outside the home dir, so the
 sandbox leaves them readable. ``--hide-managed-settings`` hides their directory: the session
 then runs without them, and claude says on stderr that they failed to load. It is a flag because
 a subject's production sessions run under those settings, and a suite may mean to measure that.
@@ -341,7 +341,7 @@ def split_frontmatter(lines: list[str]) -> tuple[list[str], list[str]]:
 def append_rules(out: list[str], directory: Path, home: str) -> None:
     """Append a rules directory's always-on rules, as the harness loads them at launch.
 
-    Measured on Claude Code 2.1.321: the ``.md`` files load in the order the directory lists
+    Measured on Claude Code 2.1.347: the ``.md`` files load in the order the directory lists
     its entries, a subdirectory's rules where the subdirectory is listed; a rule that is a
     symlink is shown under the path it links to; and the frontmatter is not shown. A rule
     whose frontmatter has ``paths:`` loads only once the session touches a matching file, so
@@ -600,8 +600,7 @@ def build_command(
     A stream-mode session differs in its output format alone. A session given a plugin tree
     or a copied home directory has it named with ``--add-dir``: claude's Read tool is refused
     outside the work dir otherwise, whatever the sandbox allows (measured on Claude Code
-    2.1.321 for a plugin tree, 2.1.322 for a directory in the session's home). The sandbox is
-    what keeps those trees read-only.
+    2.1.347). The sandbox is what keeps those trees read-only.
     """
     output_format = ["stream-json", "--verbose"] if stream else ["json"]
     if mcp_config is not None:

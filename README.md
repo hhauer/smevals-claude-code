@@ -198,7 +198,7 @@ diff <(grep -v '^resolved:' anchor-condition.md) \
 
 ## Known limits
 
-- **Writes under `.claude/` are refused.** The session runs with `--permission-mode acceptEdits`, under which Claude Code refuses a write to `.claude/` in the work dir when nobody is there to approve it, and an `--allowedTools` rule for the path does not change that (measured on Claude Code 2.1.321). Have the subject write such a file elsewhere in the work dir.
+- **Writes under `.claude/` are refused.** The session runs with `--permission-mode acceptEdits`, under which Claude Code refuses a write to `.claude/` in the work dir when nobody is there to approve it, and an `--allowedTools` rule for the path does not change that (measured on Claude Code 2.1.347). Have the subject write such a file elsewhere in the work dir.
 - **Background commands outlive the session.** The idle limit and the watchdog stop `claude`. A command the subject left running is not stopped by the runner.
 - **A change to the managed settings is not recorded.** The condition record says whether they were hidden, not what they held.
 
