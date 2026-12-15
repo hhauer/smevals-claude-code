@@ -427,6 +427,42 @@ def test_allow_read_does_not_open_its_siblings(scratch: Scratch) -> None:
     assert scratch.probe() == "denied"
 
 
+def linked_tool_file(scratch: Scratch) -> tuple[Path, Path]:
+    """A tool named through two links, as a version manager's shim is: (grant, path to read)."""
+    shims = scratch.home / "shims"
+    shims.mkdir()
+    (shims / "tool-1").symlink_to("../store/tools/bin/tool")
+    (shims / "tool").symlink_to(shims / "tool-1")
+    return shims / "tool", shims / "tool"
+
+
+def linked_tool_dir(scratch: Scratch) -> tuple[Path, Path]:
+    """A tool tree named through a link to its directory: (grant, path to read)."""
+    (scratch.home / "current").symlink_to("store/tools")
+    return scratch.home / "current", scratch.home / "current" / "bin" / "tool"
+
+
+@pytest.mark.parametrize(
+    "make_link",
+    [
+        pytest.param(linked_tool_file, id="a file behind two links"),
+        pytest.param(linked_tool_dir, id="a directory behind a link"),
+    ],
+)
+def test_allow_read_opens_a_linked_path_by_the_name_it_was_given(
+    scratch: Scratch, make_link
+) -> None:
+    tools = scratch.home / "store" / "tools"
+    (tools / "bin").mkdir(parents=True)
+    (tools / "bin" / "tool").write_text("tool body\n")
+    grant, probe = make_link(scratch)
+    scratch.env["STUB_PROBE"] = str(probe)
+    proc = scratch.run(["--stage", str(scratch.corpus), "--allow-read", str(grant)])
+    assert proc.returncode == 0, proc.stderr
+    assert scratch.probe() == "readable"
+    assert f"allow-read: {grant.resolve()}\n" in scratch.condition()
+
+
 def test_allow_read_does_not_allow_writing(scratch: Scratch) -> None:
     tools = scratch.home / "tools"
     tools.mkdir()
@@ -497,6 +533,30 @@ def test_missing_claude_fails_naming_it(scratch: Scratch) -> None:
     assert proc.returncode == 1
     assert "claude not found on PATH" in proc.stderr
     assert not (scratch.run_dir / "worked").exists()
+
+
+def test_claude_installed_behind_a_chain_of_links_under_the_home_launches(
+    scratch: Scratch,
+) -> None:
+    # The shape Claude Code's native installer leaves: the command on PATH links to a version
+    # entry, which links, relatively, to the executable. All three sit under the hidden home.
+    versions = scratch.home / ".local" / "share" / "claude" / "versions"
+    executable = versions / "bundles" / "9.9.9" / "claude"
+    executable.parent.mkdir(parents=True)
+    (scratch.root / "bin" / "claude").rename(executable)
+    (versions / "9.9.9").symlink_to("bundles/9.9.9/claude")
+    local_bin = scratch.home / ".local" / "bin"
+    local_bin.mkdir()
+    (local_bin / "claude").symlink_to(versions / "9.9.9")
+    neighbour = versions / "9.9.8"
+    neighbour.write_text("another version\n")
+    scratch.env["PATH"] = f"{local_bin}:{scratch.env['PATH']}"
+    scratch.env["STUB_PROBE"] = str(neighbour)
+    proc = scratch.run(["--stage", str(scratch.corpus)])
+    assert proc.stderr == ""
+    assert proc.returncode == 0
+    assert scratch.claude_invoked()
+    assert scratch.probe() == "denied", "the links are opened, not what sits beside them"
 
 
 def test_single_file_staging(scratch: Scratch) -> None:
@@ -766,6 +826,22 @@ def test_mcp_session_swaps_safe_mode_for_strict_setting_sources(scratch: Scratch
     assert argv[argv.index("--mcp-config") + 1] == str(mcp_file)
     assert scratch.probe() == "readable", "the session can read the MCP config it was handed"
     assert argv[argv.index("--model") + 1] == "stub-model"
+
+
+def test_mcp_config_that_is_a_link_is_readable_by_the_path_claude_is_handed(
+    scratch: Scratch,
+) -> None:
+    # A config kept in a dotfiles checkout and linked into place.
+    (scratch.home / "dotfiles").mkdir()
+    (scratch.home / "dotfiles" / "mcp.json").write_text('{"mcpServers":{}}\n')
+    mcp_file = scratch.home / "mcp.json"
+    mcp_file.symlink_to("dotfiles/mcp.json")
+    scratch.env["STUB_PROBE"] = str(mcp_file)
+    proc = scratch.run(["--stage", str(scratch.corpus), "--mcp-config", str(mcp_file)])
+    assert proc.returncode == 0, proc.stderr
+    argv = scratch.argv()
+    assert argv[argv.index("--mcp-config") + 1] == str(mcp_file)
+    assert scratch.probe() == "readable"
 
 
 def test_missing_mcp_config_fails_before_claude(scratch: Scratch) -> None:
