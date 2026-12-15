@@ -1048,7 +1048,6 @@ def main(argv: list[str] | None = None) -> int:
             readable.append(context_file)
         if mcp_config is not None:
             readable += link_chain(mcp_config)
-        session_plugin = None
         if args.plugin_root is not None:
             # A copy, because the tree itself is usually under the home dir: opening it there
             # would put the operator's path in the prompt and its neighbours one step away.
